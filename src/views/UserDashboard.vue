@@ -236,7 +236,9 @@ export default {
       userCommunityPriceList: [],
       loading: false,
       // config
-      currentTab: null, // see mounted  // 'all' | 'consumption' | 'community'
+      currentTab:
+        this.$route.query[constants.TAB_PARAM] ||
+        constants.USER_DASHBOARD_TAB_LIST[0].key, // 'all' | 'consumption' | 'community'
       tabItems: constants.USER_DASHBOARD_TAB_LIST,
     };
   },
@@ -293,9 +295,13 @@ export default {
     },
   },
   watch: {
-    // eslint-disable-next-line no-unused-vars
-    currentTab(newTab, oldTab) {
-      this.$router.push({ query: { [constants.TAB_PARAM]: newTab } });
+    currentTab(newTab) {
+      const routeTab =
+        this.$route.query[constants.TAB_PARAM] ||
+        constants.USER_DASHBOARD_TAB_LIST[0].key;
+      if (newTab && newTab !== routeTab) {
+        this.$router.push({ query: { [constants.TAB_PARAM]: newTab } });
+      }
     },
     $route(newRoute, oldRoute) {
       // only called when query changes to avoid having an API call when the path changes
@@ -303,12 +309,14 @@ export default {
         oldRoute.path === newRoute.path &&
         JSON.stringify(oldRoute.query) !== JSON.stringify(newRoute.query)
       ) {
+        this.currentTab =
+          newRoute.query[constants.TAB_PARAM] ||
+          constants.USER_DASHBOARD_TAB_LIST[0].key;
         this.initTabData();
       }
     },
   },
   mounted() {
-    this.currentTab = this.$route.query[constants.TAB_PARAM] || this.currentTab;
     this.getUser();
     this.initTabData();
   },

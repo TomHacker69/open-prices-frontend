@@ -171,6 +171,16 @@ export default {
   },
   watch: {
     $route(newRoute, oldRoute) {
+      if (
+        oldRoute.name === newRoute.name &&
+        oldRoute.params.username !== newRoute.params.username
+      ) {
+        this.username = newRoute.params.username;
+        this.user = null;
+        this.getUser();
+        this.initPrices();
+        return;
+      }
       // only called when query changes to avoid having an API call when the path changes
       if (
         oldRoute.path === newRoute.path &&
