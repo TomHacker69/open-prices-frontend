@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "cy:open": "cypress open",
     "cy:run": "cypress run",
+    "test:unit": "node --test \"src/**/*.test.js\"",
     "test:open": "start-server-and-test dev http://localhost:5173 cy:open",
     "test:run": "start-server-and-test dev http://localhost:5173 cy:run",
     "postinstall": "husky"

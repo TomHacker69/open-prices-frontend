@@ -42,10 +42,15 @@ function pollUntil({ fetch, isDone, maxTries = 10, interval = 5000 }) {
 }
 
 function getDocumentScrollPercentage() {
+  const scrollableHeight =
+    document.documentElement.scrollHeight -
+    document.documentElement.clientHeight;
+  if (scrollableHeight <= 0) {
+    return 0;
+  }
   return (
     ((document.documentElement.scrollTop + document.body.scrollTop) /
-      (document.documentElement.scrollHeight -
-        document.documentElement.clientHeight)) *
+      scrollableHeight) *
     100
   );
 }
