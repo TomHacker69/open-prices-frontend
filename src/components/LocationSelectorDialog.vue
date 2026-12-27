@@ -408,7 +408,10 @@ export default {
         : locations;
     },
     locationOsmSearch() {
-      this.$refs.locationOsmSearchInput.blur();
+      const rawQuery = this.locationOsmSearchForm.q;
+      const query = typeof rawQuery === "string" ? rawQuery.trim() : "";
+      if (!query) return;
+      this.$refs.locationOsmSearchInput?.blur();
       this.results = null;
       this.searchError = false;
       this.loading = true;
@@ -416,11 +419,10 @@ export default {
       // don't overwrite the state of the latest one
       const requestId = ++this.searchRequestId;
       const isLatestRequest = () => requestId === this.searchRequestId;
-      // search by id (N12208020359, 12208020359)
-      if (utils.isNumber(this.locationOsmSearchForm.q.substring(1))) {
-        const id = utils.isNumber(this.locationOsmSearchForm.q.substring(0, 1))
-          ? this.locationOsmSearchForm.q
-          : this.locationOsmSearchForm.q.substring(1);
+      // search by id (N12208020359, 12208020359) without misrouting postal codes
+      const osmIdMatch = query.match(/^(?:([NWR])(\d+)|(\d{7,}))$/i);
+      if (osmIdMatch) {
+        const id = osmIdMatch[2] || osmIdMatch[3];
         openStreetMapApi
           .openstreetmapNominatimLookup(id)
           .then((data) => {
@@ -435,10 +437,7 @@ export default {
         // search by name
       } else {
         openStreetMapApi
-          .openstreetmapSearch(
-            this.locationOsmSearchForm.q,
-            this.searchProvider,
-          )
+          .openstreetmapSearch(query, this.searchProvider)
           .then((data) => {
             if (isLatestRequest()) this.results = data;
           })
