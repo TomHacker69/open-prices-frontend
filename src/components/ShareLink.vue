@@ -5,7 +5,7 @@
     tabindex="0"
     :disabled="disabled"
     @click="shareViaWebShare"
-    @keydown="shareViaWebShare"
+    @keydown.enter.prevent="shareViaWebShare"
   >
     {{ $t("Common.Share") }}
   </a>
@@ -79,15 +79,24 @@ export default {
   },
   methods: {
     shareViaWebShare() {
+      if (this.disabled) return;
       let URL = `${import.meta.env.VITE_OPEN_PRICES_APP_URL}${this.overrideUrl ? this.overrideUrl : this.$route.href}`;
       if (navigator.share) {
-        navigator.share({
-          title: this.APP_NAME,
-          url: URL,
-        });
-      } else {
-        navigator.clipboard.writeText(URL);
-        this.shareLinkCopySuccessMessage = true;
+        navigator
+          .share({
+            title: this.APP_NAME,
+            url: URL,
+          })
+          .catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard
+          .writeText(URL)
+          .then(() => {
+            this.shareLinkCopySuccessMessage = true;
+          })
+          .catch((error) => {
+            console.error(error);
+          });
       }
     },
   },

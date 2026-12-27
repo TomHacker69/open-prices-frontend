@@ -1,7 +1,10 @@
 <template>
-  <a v-if="display === 'link'" :to="getUrl" :disabled="disabled">
+  <span v-if="display === 'link' && disabled" class="text-disabled">
     {{ getText }}
-  </a>
+  </span>
+  <router-link v-else-if="display === 'link'" :to="getUrl">
+    {{ getText }}
+  </router-link>
   <v-btn
     v-else-if="display === 'button'"
     size="small"
