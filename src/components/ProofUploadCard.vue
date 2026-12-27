@@ -176,6 +176,7 @@ import { useAppStore } from "../store";
 import openPricesApi from "../services/openPricesApi";
 import constants from "../constants";
 import date_utils from "../utils/date.js";
+import error_utils from "../utils/error.js";
 import image_utils from "../utils/image.js";
 import proof_utils from "../utils/proof.js";
 
@@ -336,6 +337,7 @@ export default {
     },
     // eslint-disable-next-line no-unused-vars
     proofObjectList(newProofObjectList, oldProofObjectList) {
+      if (!newProofObjectList.length) return;
       // proof uploaded
       this.$emit("proof", newProofObjectList[0]);
       this.proofForm.proof_id = newProofObjectList[0].id;
@@ -405,21 +407,25 @@ export default {
       }
       // new proof: extract exif data from file
       else {
-        ExifReader.load(this.proofImageList[0]).then((tags) => {
-          if (
-            tags["DateTimeOriginal"] &&
-            tags["DateTimeOriginal"].description
-          ) {
-            // exif DateTimeOriginal format: '2024:01:31 20:23:52'
-            const imageDateString = tags["DateTimeOriginal"].description
-              .substring(0, 10)
-              .replaceAll(":", "-");
-            if (imageDateString !== this.proofForm.date) {
-              this.proofForm.date = imageDateString;
-              this.proofDateSuccessMessage = true;
+        ExifReader.load(this.proofImageList[0])
+          .then((tags) => {
+            if (
+              tags["DateTimeOriginal"] &&
+              tags["DateTimeOriginal"].description
+            ) {
+              // exif DateTimeOriginal format: '2024:01:31 20:23:52'
+              const imageDateString = tags["DateTimeOriginal"].description
+                .substring(0, 10)
+                .replaceAll(":", "-");
+              if (imageDateString !== this.proofForm.date) {
+                this.proofForm.date = imageDateString;
+                this.proofDateSuccessMessage = true;
+              }
             }
-          }
-        });
+          })
+          .catch((error) => {
+            console.log(error);
+          });
       }
     },
     uploadProofList() {
@@ -429,59 +435,66 @@ export default {
         return;
       }
       // chain uploads sequentially
-      this.proofImageList.reduce((promise, proofImage) => {
-        return promise.then(() =>
-          this.uploadProof(proofImage)
-            .then((data) => {
-              if (data.id) {
-                this.proofObjectList = this.proofObjectList.concat(data);
-              }
-            })
-            .catch((error) => {
-              console.log(JSON.stringify(error));
-            }),
-        );
-      }, Promise.resolve());
+      let uploadFailed = false;
+      this.proofImageList
+        .reduce((promise, proofImage) => {
+          return promise.then(() =>
+            this.uploadProof(proofImage)
+              .then((data) => {
+                if (data?.id) {
+                  this.proofObjectList = this.proofObjectList.concat(data);
+                }
+              })
+              .catch((error) => {
+                uploadFailed = true;
+                console.log(JSON.stringify(error));
+              }),
+          );
+        }, Promise.resolve())
+        .finally(() => {
+          if (uploadFailed) {
+            if (this.proofObjectList.length === 0) {
+              this.step = 1;
+            } else if (
+              this.proofObjectList.length < this.proofImageList.length
+            ) {
+              this.step = 3;
+              this.$emit("done", this.proofObjectList.length);
+            }
+          }
+        });
     },
     uploadProof(proofImage) {
       this.loading = true;
-      // eslint-disable-next-line no-unused-vars
-      return new Promise((resolve, reject) => {
-        image_utils
-          .compressProofImage(proofImage)
-          .then((proofImageCompressed) => {
-            openPricesApi
-              .createProof(
-                proofImageCompressed,
-                this.proofForm,
-                this.$route.path,
-              )
-              .then((data) => {
-                this.loading = false;
-                resolve(data);
-              })
-              .catch((error) => {
-                alert(`Error: ${error.message}`);
-                console.log(error);
-                this.loading = false;
-              });
-          });
-        // .finally(() => {
-        //   console.log('Compress complete')
-        // })
-      });
+      return image_utils
+        .compressProofImage(proofImage)
+        .then((proofImageCompressed) => {
+          if (!proofImageCompressed) {
+            return Promise.reject(new Error("Image compression failed"));
+          }
+          return openPricesApi
+            .createProof(proofImageCompressed, this.proofForm, this.$route.path)
+            .catch((error) => {
+              error_utils.alertApiError(error);
+              throw error;
+            });
+        })
+        .finally(() => {
+          this.loading = false;
+        });
     },
     finalizeDraftProof(proofDraft) {
       this.loading = true;
       openPricesApi
         .finalizeDraftProof(proofDraft.id, this.proofForm, this.$route.path)
         .then((data) => {
-          this.loading = false;
           this.proofObjectList = this.proofObjectList.concat(data);
         })
         .catch((error) => {
-          alert(`Error: ${error.message}`);
-          console.log(error);
+          error_utils.alertApiError(error);
+          this.step = 1;
+        })
+        .finally(() => {
           this.loading = false;
         });
     },
