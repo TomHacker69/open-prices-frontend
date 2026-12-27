@@ -46,7 +46,7 @@
           :text="$t('Common.ProofUploadedCount', { count: proofUploadCount })"
         />
         <v-alert
-          v-if="firstProofObject?.location.proof_count === 0"
+          v-if="firstProofObject?.location?.proof_count === 0"
           class="mt-4"
           color="primary"
           variant="outlined"
