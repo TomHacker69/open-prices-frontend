@@ -36,16 +36,25 @@ export default {
   mounted() {
     this.getImage();
   },
+  unmounted() {
+    this.revokeCroppedImage();
+  },
   methods: {
+    revokeCroppedImage() {
+      if (this.croppedImage) {
+        URL.revokeObjectURL(this.croppedImage);
+        this.croppedImage = null;
+      }
+    },
     getImage() {
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d");
       this.proofImage = new Image();
       this.proofImage.onload = this.cropImage;
+      this.proofImage.crossOrigin = "Anonymous";
       this.proofImage.src = proof_utils.getImageFullUrl(
         this.proofImageFilePath,
       );
-      this.proofImage.crossOrigin = "Anonymous";
     },
     cropImage() {
       const startY = Math.round(this.boundingBox[0] * this.proofImage.height);
@@ -71,6 +80,8 @@ export default {
       // but 'createObjectURL' is much more efficient than 'toDataURL'
       // and it allows us to call 'revokeObjectURL'
       this.canvas.toBlob((blob) => {
+        if (!blob) return;
+        this.revokeCroppedImage();
         this.croppedImage = URL.createObjectURL(blob);
         this.$emit("croppedImage", this.croppedImage);
       });
