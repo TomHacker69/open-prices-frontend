@@ -54,6 +54,13 @@ import { LMap, LTileLayer, LMarker, LPopup } from "@vue-leaflet/vue-leaflet";
 import { useTheme } from "vuetify";
 import geo_utils from "../utils/geo.js";
 
+const OSM_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DARK_TILE_URL =
+  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png";
+const OSM_ATTRIBUTION =
+  '&copy; <a target="_blank" rel="noopener noreferrer" href="http://osm.org/copyright">OpenStreetMap</a> contributors';
+const DARK_ATTRIBUTION = `${OSM_ATTRIBUTION}, &copy; <a href="https://carto.com/attributions">CARTO</a>`;
+
 export default {
   components: {
     LMap,
@@ -79,27 +86,47 @@ export default {
       mapCenter: [45, 5],
       mapBounds: null,
       theme: useTheme(),
-      tiles: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      attribution:
-        '&copy; <a target="_blank" rel="noopener noreferrer" href="http://osm.org/copyright">OpenStreetMap</a> contributors',
+      tiles: OSM_TILE_URL,
+      attribution: OSM_ATTRIBUTION,
     };
   },
+  watch: {
+    locations: {
+      handler() {
+        this.updateMapBounds();
+      },
+      deep: true,
+    },
+    "theme.global.name.value"() {
+      this.updateTiles();
+    },
+  },
   mounted() {
-    if (this.locations.length) {
-      this.mapBounds = geo_utils.getMapBounds(this.locations);
-    }
-    if (this.theme.global.name.value === "dark") {
-      this.tiles = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png";
-      this.attribution +=
-        ', &copy; <a href="https://carto.com/attributions">CARTO</a>';
-    }
+    this.updateMapBounds();
+    this.updateTiles();
   },
   methods: {
     initMap() {
-      // TODO: improve map setup
-      this.map = this.$refs.map.leafletObject;
-      if (this.mapBounds) {
+      this.map = this.$refs.map?.leafletObject || null;
+      if (this.map && this.mapBounds) {
         this.map.fitBounds(this.mapBounds);
+      }
+    },
+    updateMapBounds() {
+      this.mapBounds = this.locations.length
+        ? geo_utils.getMapBounds(this.locations)
+        : null;
+      if (this.map && this.mapBounds) {
+        this.map.fitBounds(this.mapBounds);
+      }
+    },
+    updateTiles() {
+      if (this.theme.global.name.value === "dark") {
+        this.tiles = DARK_TILE_URL;
+        this.attribution = DARK_ATTRIBUTION;
+      } else {
+        this.tiles = OSM_TILE_URL;
+        this.attribution = OSM_ATTRIBUTION;
       }
     },
     getLocationTitle(

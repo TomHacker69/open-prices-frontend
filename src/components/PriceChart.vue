@@ -1,5 +1,5 @@
 <template>
-  <div id="vega-lite-chart" style="width: 100%" />
+  <div id="vega-lite-chart" ref="chart" style="width: 100%" />
 </template>
 
 <script>
@@ -16,6 +16,8 @@ export default {
   data() {
     return {
       theme: useTheme(),
+      vegaView: null,
+      drawRequestId: 0,
     };
   },
   computed: {
@@ -23,11 +25,35 @@ export default {
       return this.priceList.length > 1 ? "line" : "point";
     },
   },
+  watch: {
+    priceList: {
+      handler() {
+        this.drawChart();
+      },
+      deep: true,
+    },
+    "theme.global.name.value"() {
+      this.drawChart();
+    },
+  },
   mounted() {
     this.drawChart();
   },
+  unmounted() {
+    this.drawRequestId += 1;
+    this.finalizeView();
+  },
   methods: {
+    finalizeView() {
+      if (this.vegaView) {
+        this.vegaView.finalize();
+        this.vegaView = null;
+      }
+    },
     drawChart() {
+      if (!this.$refs.chart) return;
+      this.finalizeView();
+      const requestId = ++this.drawRequestId;
       var vlSpec = {
         $schema: "https://vega.github.io/schema/vega-lite/v5.json",
         description: "A simple bar chart with embedded data.",
@@ -57,10 +83,20 @@ export default {
           },
         },
       };
-      embed("#vega-lite-chart", vlSpec, {
+      embed(this.$refs.chart, vlSpec, {
         actions: false,
         theme: this.theme.global.name.value,
-      });
+      })
+        .then((result) => {
+          if (requestId !== this.drawRequestId) {
+            result?.view?.finalize();
+            return;
+          }
+          this.vegaView = result?.view || null;
+        })
+        .catch((error) => {
+          console.error(error);
+        });
     },
   },
 };
